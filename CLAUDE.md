@@ -83,14 +83,16 @@ DiagramKit                 (umbrella)       - public API + re-exports (DiagramKi
 ```
 
 `DiagramKit` re-exports the lower targets through `ReExports.swift`. The
-package-wide `platforms:` floor is **macOS 27 + iOS 27**, declared with the
-string form (`.macOS("27.0")` / `.iOS("27.0")`) — the workspace-standard
-floor, not an API-derived one. The only API requirement the package itself
-imposes is the Observation framework's `@Observable` (macOS 14 / iOS 17),
-applied to `DiagramEditor` in `DiagramKitInteractive`; the declared floor
-sits well above it. Both platforms are proven: `swift build`/`swift test`
-for macOS, and `xcodebuild -destination 'generic/platform=iOS'` against
-`iPhoneOS27.0.sdk` for iOS. Apple-only targets like
+package-wide `platforms:` floor is **macOS 15 + iOS 18**
+(`.macOS(.v15)` / `.iOS(.v18)`), the lowest floor the package builds and
+tests at. `DiagramView`, its `MermaidDiagramView` alias, and the
+`DiagramView.init(_: DiagramViewModel)` initialiser sit above it on purpose:
+they are `@available(macOS 26.0, *)` / `@available(iOS 26.0, *)`. Keep those
+gates, and gate any test that constructs a `DiagramView` the same way (on
+the `@Test` function; swift-testing does not accept `@available` on a
+suite). Both platforms are proven: `swift build`/`swift test`
+for macOS, and `xcodebuild -destination 'generic/platform=iOS'` for iOS,
+each at the declared deployment target. Apple-only targets like
 `DiagramKitRenderingCG`, `DiagramKitViews`, and `DiagramKitInteractive` are
 gated at the source level with `#if canImport(UIKit) || canImport(AppKit)` /
 `#if canImport(CoreGraphics)` and compile to empty on Linux.

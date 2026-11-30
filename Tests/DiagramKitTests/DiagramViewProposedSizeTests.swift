@@ -18,6 +18,7 @@ struct DiagramViewProposedSizeTests {
     private static let source = "flowchart LR\n  A[Alpha] --> B[Beta] --> C[Gamma]\n"
 
     @Test("A view framed below its natural size reports that frame")
+    @available(macOS 26.0, *)
     func framedBelowNaturalSizeReportsThatFrame() async throws {
         let natural = try await Self.naturalSize()
         let framed = CGSize(
@@ -33,6 +34,7 @@ struct DiagramViewProposedSizeTests {
     }
 
     @Test("A view framed above its natural size reports that frame")
+    @available(macOS 26.0, *)
     func framedAboveNaturalSizeReportsThatFrame() async throws {
         let natural = try await Self.naturalSize()
         let framed = CGSize(
@@ -47,6 +49,7 @@ struct DiagramViewProposedSizeTests {
     }
 
     @Test("An unframed view at its ideal size reports the diagram's natural size")
+    @available(macOS 26.0, *)
     func fixedSizeReportsNaturalSize() async throws {
         let natural = try await Self.naturalSize()
 
@@ -138,6 +141,10 @@ struct DiagramViewSizingTests {
 
 /// A `DiagramView` hosted in a real window, laid out after the diagram has
 /// been prepared.
+///
+/// `DiagramView` is available from macOS 26, above the package's macOS 15
+/// floor, so this host and the tests that use it carry the same gate.
+@available(macOS 26.0, *)
 @MainActor
 private struct HostedDiagram {
     let window: NSWindow

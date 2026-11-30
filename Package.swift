@@ -17,13 +17,15 @@ let swiftSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "DiagramKit",
-    // Workspace-standard floor. String form (`"27.0"`) rather than `.v27`:
-    // the enum case requires `_PackageDescription 6.4`, while the string form
-    // parses at every tools-version used in this workspace. iOS is retained —
-    // the package builds clean for `generic/platform=iOS`.
+    // macOS 15 / iOS 18: the lowest floor the package builds and tests at.
+    // One public type needs more: `DiagramView` (and the `DiagramViewModel`
+    // initialiser that builds one) is `@available(macOS 26.0, *)` /
+    // `@available(iOS 26.0, *)` on purpose, so a consumer below 26 guards its
+    // uses. iOS is retained — the package builds clean for
+    // `generic/platform=iOS`.
     platforms: [
-        .macOS("27.0"),
-        .iOS("27.0")
+        .macOS(.v15),
+        .iOS(.v18)
     ],
     products: [
         .library(name: "DiagramRemoteResources", targets: ["DiagramRemoteResources"]),

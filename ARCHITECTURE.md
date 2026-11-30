@@ -11,7 +11,7 @@ DiagramKit is structured as a layered Swift package: a small portable foundation
 
 ## Layered target map
 
-All 15 library products; platform floors are **macOS 27 / iOS 27**, Swift 6 language mode.
+All 15 library products; platform floors are **macOS 15 / iOS 18**, Swift 6 language mode.
 
 ```
                            ┌─────────────────────┐
@@ -45,7 +45,7 @@ All 15 library products; platform floors are **macOS 27 / iOS 27**, Swift 6 lang
               └─────────────────────────────────────┘
 ```
 
-The package-wide `platforms:` floor in [Package.swift](Package.swift) is **macOS 27 + iOS 27**, declared with the string form (`.macOS("27.0")` / `.iOS("27.0")`) — the workspace-standard floor, not an API-derived one (the only API floor the package itself imposes is Observation's `@Observable`, macOS 14 / iOS 17). Platform verification: `swift build` / `swift test` for macOS, and an iOS-only `xcodebuild -destination 'generic/platform=iOS'` sweep (no visionOS/tvOS destinations are exercised). Apple-only targets (`DiagramKitRenderingCG`, `DiagramKitViews`, `DiagramKitInteractive`) are ordinary manifest dependencies; the restriction is enforced at the **source level** via whole-file `#if canImport(UIKit) || canImport(AppKit)` / `#if canImport(CoreGraphics)` gates, so they compile to empty on Linux. The only platform-conditioned manifest dependency is `swift-crypto` (`condition: .when(platforms: [.linux])` in `DiagramKitCommon`).
+The package-wide `platforms:` floor in [Package.swift](Package.swift) is **macOS 15 + iOS 18** (`.macOS(.v15)` / `.iOS(.v18)`), the lowest floor the package builds and tests at. `DiagramView` and the `DiagramViewModel` initialiser that builds one are deliberately gated above it, `@available(macOS 26.0, *)` / `@available(iOS 26.0, *)`. Platform verification: `swift build` / `swift test` for macOS, and an iOS-only `xcodebuild -destination 'generic/platform=iOS'` sweep (no visionOS/tvOS destinations are exercised). Apple-only targets (`DiagramKitRenderingCG`, `DiagramKitViews`, `DiagramKitInteractive`) are ordinary manifest dependencies; the restriction is enforced at the **source level** via whole-file `#if canImport(UIKit) || canImport(AppKit)` / `#if canImport(CoreGraphics)` gates, so they compile to empty on Linux. The only platform-conditioned manifest dependency is `swift-crypto` (`condition: .when(platforms: [.linux])` in `DiagramKitCommon`).
 
 | Target | What lives there | Linux | Apple |
 |---|---|---|---|

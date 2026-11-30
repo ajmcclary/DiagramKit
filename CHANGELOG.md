@@ -4,13 +4,22 @@ All notable changes to DiagramKit are documented in this file.
 
 ## [Unreleased]
 
-## [0.1.0-beta.12] - 2026-11-20
+## [0.1.0-beta.12] - 2026-11-30
 
 Remediates the 2026-11-20 code review: script and CSS injection through
 theme values, stack overflow on deeply nested sources, and a DNS-pinning
-bypass in the remote resource transport.
+bypass in the remote resource transport. Also lowers the platform floor.
 
 ### Changed — what a consumer will notice
+
+- **Platform floor lowered from macOS 27 / iOS 27 to macOS 15 / iOS 18.**
+  The 27 floor was the workspace default, not a requirement of the
+  package. No library source changed. `DiagramView`, `MermaidDiagramView` and
+  `DiagramView.init(_: DiagramViewModel)` keep their existing
+  `@available(macOS 26.0, *)` / `@available(iOS 26.0, *)` gates, so a
+  consumer whose own floor is below 26 must guard its uses of them;
+  `DiagramNativeView`, `DiagramLayer`, the engine and every renderer are
+  available from the floor.
 
 - **Fixed: script injection through architecture, packet and gitGraph
   theme variables.** A frontmatter or `%%{init}%%` theme value such as

@@ -15,7 +15,9 @@ includes SwiftUI, UIKit, and AppKit views for displaying them in your app.
 
 ## Requirements
 
-Swift 6.3 or later. Apple apps require **macOS 27 or iOS 27**.
+Swift 6.3 or later. Apple apps require **macOS 15 or iOS 18**. The SwiftUI
+`DiagramView` requires macOS 26 or iOS 26; `DiagramNativeView` and the rest of
+the package work from the floor.
 
 On Linux, parsing, layout, SVG, and ASCII rendering support all 28 families.
 Text measurement uses estimates where CoreText is unavailable, so layout can
