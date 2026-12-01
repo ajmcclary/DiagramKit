@@ -74,8 +74,7 @@ enum CGRenderRegistry {
 /// every `DiagramType` so that adding a new case to the enum without
 /// updating ``CGRenderRegistry/all`` fails to compile. The function is
 /// never called at runtime.
-private func _assertCGRenderRegistryCoversAllFamilies() {
-    let type: DiagramType = .flowchart
+private func _assertCGRenderRegistryCoversAllFamilies(_ type: DiagramType) {
     switch type {
     case .classDiagram, .erDiagram, .sequenceDiagram,
          .flowchart, .stateDiagram, .xyChart, .pie, .journey, .gantt,
