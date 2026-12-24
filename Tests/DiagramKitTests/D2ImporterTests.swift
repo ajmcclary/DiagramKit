@@ -210,6 +210,80 @@ import DiagramKitD2
         #expect(result.diagnostics.contains(where: { $0.message.contains("layers") }))
     }
 
+    // MARK: - Inline attributes
+
+    @Test("Inline attributes the importer drops leave the label alone", arguments: [
+        "B.near: top-center",
+        "B.style.fill: red",
+        "B.grid-rows: 2",
+        "B: { near: top-center }",
+        "B: { style.fill: red }",
+    ])
+    func unsupportedInlineAttributeKeepsLabel(attribute: String) throws {
+        let result = try D2Importer().parse("A -> B\n\(attribute)")
+        #expect(labels(in: result) == ["A": "A", "B": "B"])
+        #expect(result.diagnostics.map(\.category) == [.slotUnsupported])
+        #expect(result.diagnostics.first?.location?.line == 2)
+    }
+
+    @Test("A dropped attribute still declares its node")
+    func unsupportedInlineAttributeDeclaresNode() throws {
+        let result = try D2Importer().parse("A: Start\nB.near: top-center")
+        #expect(labels(in: result) == ["A": "Start", "B": "B"])
+    }
+
+    @Test("A one-line attribute block applies each attribute")
+    func oneLineAttributeBlock() throws {
+        let result = try D2Importer().parse("A -> B\nB: Store { shape: circle; near: top-center }")
+        #expect(labels(in: result) == ["A": "A", "B": "Store"])
+        guard case .flowchart(let graph) = result.document.payload else {
+            Issue.record("expected a flowchart")
+            return
+        }
+        #expect(graph.nodesInOrder.first { $0.id == "B" }?.node.shape == .circle)
+        #expect(result.diagnostics.contains { $0.category == .slotUnsupported })
+    }
+
+    @Test("A node declared once with an attribute block is not a duplicate")
+    func oneLineAttributeBlockIsOneDeclaration() throws {
+        let result = try D2Importer().parse("B: Store { shape: circle; width: 100; height: 50 }\nA -> B")
+        #expect(result.diagnostics.isEmpty)
+        guard case .flowchart(let graph) = result.document.payload,
+              let node = graph.nodesInOrder.first(where: { $0.id == "B" })?.node else {
+            Issue.record("expected a flowchart containing B")
+            return
+        }
+        #expect(node.label == "Store")
+        #expect(node.shape == .circle)
+        #expect(node.properties?.w == 100)
+        #expect(node.properties?.h == 50)
+    }
+
+    @Test("Braces that are not an attribute block stay label text", arguments: [
+        ("B: \"{ near: top-center }\"", "{ near: top-center }"),
+        ("B: {id}", "{id}"),
+        ("B: int {constraint: primary_key}", "int {constraint: primary_key}"),
+    ])
+    func bracesInLabelArePreserved(line: String, label: String) throws {
+        let result = try D2Importer().parse("A -> B\n\(line)")
+        #expect(labels(in: result) == ["A": "A", "B": label])
+    }
+
+    @Test("A block on a glob or board keyword is still dropped, not made a node", arguments: [
+        "*: { style.fill: red }",
+        "vars: { label: x }",
+    ])
+    func blockOnUnsupportedKeyIsDropped(line: String) throws {
+        let result = try D2Importer().parse("A -> B\n\(line)")
+        #expect(labels(in: result) == ["A": "A", "B": "B"])
+        #expect(result.diagnostics.map(\.category) == [.slotUnsupported])
+    }
+
+    private func labels(in result: DiagramImportResult) -> [String: String] {
+        guard case .flowchart(let graph) = result.document.payload else { return [:] }
+        return Dictionary(uniqueKeysWithValues: graph.nodesInOrder.map { ($0.id, $0.node.label) })
+    }
+
     // MARK: - Layout smoke
 
     @Test("d2 source parses through layout without crashing")

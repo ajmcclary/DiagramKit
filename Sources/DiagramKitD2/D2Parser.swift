@@ -130,8 +130,15 @@ public struct D2Parser {
 
             // Check for container open: `id {` or `id: label {`
             if line.hasSuffix("{") {
-                let open = try parseContainerOpen(line, lineNumber: i + 1)
+                let open = parseContainerOpen(line)
                 statements.append(.containerOpen(open))
+                i += 1
+                continue
+            }
+
+            // Check for a one-line attribute block: `id: label { shape: circle }`
+            if let definition = parseAttributeBlock(line, lineNumber: i + 1, diagnostics: &diagnostics) {
+                statements.append(.nodeDefinition(definition))
                 i += 1
                 continue
             }
@@ -173,7 +180,7 @@ public struct D2Parser {
         // writes it for a source-only arrowhead.
         let operators = ["<->", "->", "<-", "--"]
         for op in operators {
-            guard let range = _edgeOperatorRange(line, op: op) else { continue }
+            guard let range = _unquotedRange(line, op: op) else { continue }
             let beforeOp = String(line[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
             let afterOp = String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
 
@@ -237,7 +244,7 @@ public struct D2Parser {
     }
 
     /// First range of `op` in `line` outside double-quoted strings.
-    private func _edgeOperatorRange(_ line: String, op: String) -> Range<String.Index>? {
+    private func _unquotedRange(_ line: String, op: String) -> Range<String.Index>? {
         var inString = false
         var escaping = false
         var i = line.startIndex
@@ -269,7 +276,7 @@ public struct D2Parser {
 
     // MARK: - Container open parsing
 
-    private func parseContainerOpen(_ line: String, lineNumber: Int) throws -> D2ContainerOpen {
+    private func parseContainerOpen(_ line: String) -> D2ContainerOpen {
         // Strip trailing `{` and whitespace
         var body = String(line.dropLast()).trimmingCharacters(in: .whitespaces)
         if body.hasSuffix("{") {
@@ -331,31 +338,16 @@ public struct D2Parser {
             let baseId = String(parts[0])
             let property = parts.dropFirst().joined(separator: ".")
 
-            // For now, we store properties in the node definition if it's a single-level dot notation
-            if parts.count == 2 {
-                switch property {
-                case "shape":
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, shape: value))
-                case "direction":
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, direction: value))
-                case "tooltip":
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, tooltip: value))
-                case "link":
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, link: value))
-                case "icon":
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, icon: value))
-                case "width":
-                    if let w = Double(value) {
-                        return .nodeDefinition(D2NodeDefinition(id: baseId, width: w))
-                    }
-                case "height":
-                    if let h = Double(value) {
-                        return .nodeDefinition(D2NodeDefinition(id: baseId, height: h))
-                    }
-                default:
-                    // Unknown property — store as label if value is non-empty
-                    return .nodeDefinition(D2NodeDefinition(id: baseId, label: value))
-                }
+            if let definition = attributeDefinition(
+                id: baseId, attribute: property, value: value,
+                lineNumber: lineNumber, diagnostics: &diagnostics
+            ) {
+                return .nodeDefinition(definition)
+            }
+
+            // Unknown single-level property — store as label if value is non-empty
+            if parts.count == 2, property != "width", property != "height" {
+                return .nodeDefinition(D2NodeDefinition(id: baseId, label: value))
             }
 
             // Multi-level dot chain: treat as node definition with the full key as id
@@ -364,6 +356,84 @@ public struct D2Parser {
 
         // Simple key: value — node definition
         return .nodeDefinition(D2NodeDefinition(id: key, label: value))
+    }
+
+    /// The definition that sets a D2 node attribute, or `nil` when
+    /// `attribute` is not one this parser knows. An attribute the importer
+    /// cannot represent is reported, and its definition only declares `id`.
+    private func attributeDefinition(
+        id: String,
+        attribute: String,
+        value: String,
+        lineNumber: Int,
+        diagnostics: inout [DiagramDiagnostic]
+    ) -> D2NodeDefinition? {
+        switch attribute {
+        case "shape": return D2NodeDefinition(id: id, shape: value)
+        case "direction": return D2NodeDefinition(id: id, direction: value)
+        case "tooltip": return D2NodeDefinition(id: id, tooltip: value)
+        case "link": return D2NodeDefinition(id: id, link: value)
+        case "icon": return D2NodeDefinition(id: id, icon: value)
+        case "width": return Double(value).map { D2NodeDefinition(id: id, width: $0) }
+        case "height": return Double(value).map { D2NodeDefinition(id: id, height: $0) }
+        case "label": return D2NodeDefinition(id: id, label: value)
+        default:
+            guard ["near", "grid-rows", "grid-columns", "style"].contains(attribute) || attribute.hasPrefix("style."),
+                  let diagnostic = unsupportedDiagnostic(key: attribute, value: value, lineNumber: lineNumber)
+            else { return nil }
+            diagnostics.append(diagnostic)
+            return D2NodeDefinition(id: id)
+        }
+    }
+
+    /// Parses `id: label { shape: circle; near: top-center }`. Returns `nil`,
+    /// leaving the line as it was, unless every entry is a known attribute:
+    /// braces can also hold child nodes, SQL column constraints, or label text.
+    /// The block is one definition, so the mapper does not report its
+    /// attributes as overriding an earlier declaration of the same node.
+    private func parseAttributeBlock(
+        _ line: String,
+        lineNumber: Int,
+        diagnostics: inout [DiagramDiagnostic]
+    ) -> D2NodeDefinition? {
+        guard line.hasSuffix("}"), let open = _unquotedRange(line, op: "{") else { return nil }
+        let head = parseContainerOpen(String(line[..<open.upperBound]))
+        // A glob, variable or board keyword is reported for the whole line.
+        guard !head.id.isEmpty,
+              unsupportedDiagnostic(key: head.id, value: head.label ?? "", lineNumber: lineNumber) == nil
+        else { return nil }
+
+        var definition = D2NodeDefinition(id: head.id, label: head.label.flatMap { $0.isEmpty ? nil : $0 })
+        var hasAttributes = false
+        var blockDiagnostics: [DiagramDiagnostic] = []
+        var rest = String(line[open.upperBound...].dropLast())
+        while !rest.isEmpty {
+            let end = _unquotedRange(rest, op: ";")
+            let entry = end.map { String(rest[..<$0.lowerBound]) } ?? rest
+            rest = end.map { String(rest[$0.upperBound...]) } ?? ""
+            if entry.allSatisfy(\.isWhitespace) { continue }
+            guard let colon = entry.firstIndex(of: ":"),
+                  let attribute = attributeDefinition(
+                      id: head.id,
+                      attribute: entry[..<colon].trimmingCharacters(in: .whitespaces),
+                      value: unquote(String(entry[entry.index(after: colon)...])),
+                      lineNumber: lineNumber,
+                      diagnostics: &blockDiagnostics
+                  )
+            else { return nil }
+            hasAttributes = true
+            definition.label = attribute.label ?? definition.label
+            definition.shape = attribute.shape ?? definition.shape
+            definition.direction = attribute.direction ?? definition.direction
+            definition.tooltip = attribute.tooltip ?? definition.tooltip
+            definition.link = attribute.link ?? definition.link
+            definition.icon = attribute.icon ?? definition.icon
+            definition.width = attribute.width ?? definition.width
+            definition.height = attribute.height ?? definition.height
+        }
+        guard hasAttributes else { return nil }
+        diagnostics.append(contentsOf: blockDiagnostics)
+        return definition
     }
 
     // MARK: - Unsupported diagnostics
