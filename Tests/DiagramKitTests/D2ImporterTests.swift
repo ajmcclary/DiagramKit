@@ -244,6 +244,21 @@ import DiagramKitD2
         #expect(result.diagnostics.contains { $0.category == .slotUnsupported })
     }
 
+    @Test("A node declared once with an attribute block is not a duplicate")
+    func oneLineAttributeBlockIsOneDeclaration() throws {
+        let result = try D2Importer().parse("B: Store { shape: circle; width: 100; height: 50 }\nA -> B")
+        #expect(result.diagnostics.isEmpty)
+        guard case .flowchart(let graph) = result.document.payload,
+              let node = graph.nodesInOrder.first(where: { $0.id == "B" })?.node else {
+            Issue.record("expected a flowchart containing B")
+            return
+        }
+        #expect(node.label == "Store")
+        #expect(node.shape == .circle)
+        #expect(node.properties?.w == 100)
+        #expect(node.properties?.h == 50)
+    }
+
     @Test("Braces that are not an attribute block stay label text", arguments: [
         ("B: \"{ near: top-center }\"", "{ near: top-center }"),
         ("B: {id}", "{id}"),

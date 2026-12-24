@@ -134,8 +134,8 @@ public struct D2Parser {
             }
 
             // Check for a one-line attribute block: `id: label { shape: circle }`
-            if let definitions = parseAttributeBlock(line, lineNumber: i + 1, diagnostics: &diagnostics) {
-                statements.append(contentsOf: definitions.map(D2Statement.nodeDefinition))
+            if let definition = parseAttributeBlock(line, lineNumber: i + 1, diagnostics: &diagnostics) {
+                statements.append(.nodeDefinition(definition))
                 i += 1
                 continue
             }
@@ -386,11 +386,13 @@ public struct D2Parser {
     /// Parses `id: label { shape: circle; near: top-center }`. Returns `nil`,
     /// leaving the line as it was, unless every entry is a known attribute:
     /// braces can also hold child nodes, SQL column constraints, or label text.
+    /// The block is one definition, so the mapper does not report its
+    /// attributes as overriding an earlier declaration of the same node.
     private func parseAttributeBlock(
         _ line: String,
         lineNumber: Int,
         diagnostics: inout [DiagramDiagnostic]
-    ) -> [D2NodeDefinition]? {
+    ) -> D2NodeDefinition? {
         guard line.hasSuffix("}"), let open = _unquotedRange(line, op: "{") else { return nil }
         let head = parseContainerOpen(String(line[..<open.upperBound]))
         // A glob, variable or board keyword is reported for the whole line.
@@ -398,7 +400,8 @@ public struct D2Parser {
               unsupportedDiagnostic(key: head.id, value: head.label ?? "", lineNumber: lineNumber) == nil
         else { return nil }
 
-        var definitions = [D2NodeDefinition(id: head.id, label: head.label.flatMap { $0.isEmpty ? nil : $0 })]
+        var definition = D2NodeDefinition(id: head.id, label: head.label.flatMap { $0.isEmpty ? nil : $0 })
+        var hasAttributes = false
         var blockDiagnostics: [DiagramDiagnostic] = []
         var rest = String(line[open.upperBound...].dropLast())
         while !rest.isEmpty {
@@ -407,7 +410,7 @@ public struct D2Parser {
             rest = end.map { String(rest[$0.upperBound...]) } ?? ""
             if entry.allSatisfy(\.isWhitespace) { continue }
             guard let colon = entry.firstIndex(of: ":"),
-                  let definition = attributeDefinition(
+                  let attribute = attributeDefinition(
                       id: head.id,
                       attribute: entry[..<colon].trimmingCharacters(in: .whitespaces),
                       value: unquote(String(entry[entry.index(after: colon)...])),
@@ -415,11 +418,19 @@ public struct D2Parser {
                       diagnostics: &blockDiagnostics
                   )
             else { return nil }
-            definitions.append(definition)
+            hasAttributes = true
+            definition.label = attribute.label ?? definition.label
+            definition.shape = attribute.shape ?? definition.shape
+            definition.direction = attribute.direction ?? definition.direction
+            definition.tooltip = attribute.tooltip ?? definition.tooltip
+            definition.link = attribute.link ?? definition.link
+            definition.icon = attribute.icon ?? definition.icon
+            definition.width = attribute.width ?? definition.width
+            definition.height = attribute.height ?? definition.height
         }
-        guard definitions.count > 1 else { return nil }
+        guard hasAttributes else { return nil }
         diagnostics.append(contentsOf: blockDiagnostics)
-        return definitions
+        return definition
     }
 
     // MARK: - Unsupported diagnostics
