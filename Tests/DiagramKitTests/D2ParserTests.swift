@@ -258,4 +258,19 @@ import DiagramKitModel
         #expect(diags.count >= 1)
         #expect(diags[0].message.contains("layers"))
     }
+
+    // MARK: - Source line numbers
+
+    @Test("Line numbers count comment and blank lines", arguments: [
+        ("near: top-center", 1),
+        ("\n\nnear: top-center", 3),
+        ("# note\n\nA -> B\nnear: top-center", 4),
+        ("\"\"\"\nblock\ncomment\n\"\"\"\nnear: top-center", 5),
+        ("\"\"\" one line \"\"\"\nnear: top-center", 2),
+    ])
+    func diagnosticLineMatchesSource(source: String, line: Int) throws {
+        let (_, diagnostics) = try D2Parser().parse(source)
+        #expect(diagnostics.map(\.category) == [.slotUnsupported])
+        #expect(diagnostics.first?.location?.line == line)
+    }
 }
