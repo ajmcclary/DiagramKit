@@ -792,14 +792,22 @@ public struct MermaidNode: Sendable {
     }
 }
 
+/// A failure that stopped a diagram from being parsed, laid out or rendered.
+///
+/// Match on the case; the associated text is for people and can change. Not
+/// every failure is a `DiagramError`: see `DiagramInputLimitError`, and the
+/// family-specific errors that Mermaid parsing throws.
 public enum DiagramError: Error, LocalizedError, _RecoverableDiagramError {
+    /// The source is valid but needs something this package does not
+    /// implement. Carries the name of the missing feature.
     case notYetImplemented(String)
-    /// No importer claimed the source. Distinct from `notYetImplemented`
-    /// (which signals an implementation gap) — `unrecognizedFormat` means
-    /// the input did not match any registered format probe.
+    /// No importer was selected: none claimed the source, or none is
+    /// registered for the format the caller named. Distinct from
+    /// `notYetImplemented` (which signals an implementation gap).
     case unrecognizedFormat(String)
-    /// The source matched a format probe but the body could not be parsed.
-    /// Carries a human-readable description of the parse failure.
+    /// The selected importer could not parse the source, whether it was
+    /// chosen by probing or named by the caller. Carries a human-readable
+    /// description of the parse failure.
     case malformedSource(message: String)
     /// The diagram family is not supported on the current runtime platform.
     /// `platform` is the human-readable platform name (e.g. `"Linux"`).

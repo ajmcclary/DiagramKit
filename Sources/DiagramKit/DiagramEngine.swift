@@ -64,6 +64,11 @@ public struct DiagramEngine {
     }
 
     /// Parse a diagram, auto-detecting its source format.
+    ///
+    /// Returns the document only. Use
+    /// `parseImportResult(source:sourceFormat:registry:)` to also learn which
+    /// format was detected and what the import dropped; it throws the same
+    /// errors.
     public static func parse(_ source: String) async throws -> DiagramDocument {
         try await _runEngine {
             try DiagramPipeline.parse(source)
@@ -71,6 +76,10 @@ public struct DiagramEngine {
     }
 
     /// Parse a diagram using an authoritative source format.
+    ///
+    /// Skips detection and never falls back to another format. Returns the
+    /// document only; use `parseImportResult(source:sourceFormat:registry:)`
+    /// to keep diagnostics.
     public static func parse(
         _ source: String,
         as sourceFormat: DiagramFormatID
@@ -198,6 +207,25 @@ public struct DiagramEngine {
     /// Parse `source` and return the full `DiagramImportResult`, including
     /// any diagnostics surfaced by the matched importer. Use this when you
     /// need the diagnostics without going through `prepare(...)`.
+    ///
+    /// Available on Linux and Apple platforms. The parse runs on its own
+    /// thread, so the caller's actor is not blocked.
+    ///
+    /// - Parameters:
+    ///   - source: Diagram source text.
+    ///   - sourceFormat: The format to parse as, or `nil` (the default) to
+    ///     detect it. A named format is authoritative: a mismatch is never
+    ///     retried as another format.
+    ///   - registry: The importers to choose from. Defaults to all five
+    ///     built-in formats, with Mermaid as the fallback for any source that
+    ///     is not blank.
+    /// - Returns: The parsed document, its diagnostics, and the format used.
+    /// - Throws: `DiagramError.unrecognizedFormat` when no importer is
+    ///   selected, `CancellationError` when the task is cancelled before the
+    ///   parse starts (on Apple platforms, also during it), or the selected
+    ///   importer's error. That last one is often
+    ///   `DiagramError.malformedSource`, but Mermaid sources can throw
+    ///   family-specific error types, so keep a general `catch`.
     public static func parseImportResult(
         source: String,
         sourceFormat: DiagramFormatID? = nil,

@@ -36,7 +36,7 @@ public protocol DiagramSourceImporter: Sendable {
 
     /// Whether this importer is the registry-wide fallback. Fallback
     /// importers MUST return `true` from `supports(source:)` for any
-    /// non-empty input. `ImporterRegistry` enforces "at most one
+    /// input that is not blank. `ImporterRegistry` enforces "at most one
     /// fallback, ordered last."
     ///
     /// Default: `false` (most importers are narrow / format-specific).
@@ -53,14 +53,18 @@ public protocol DiagramSourceImporter: Sendable {
 
     /// Parse `source` into a `DiagramImportResult`.
     ///
+    /// Called without a preceding `supports(source:)` check when the caller
+    /// names the format, so reject text in another format by throwing.
+    ///
     /// - Parameters:
-    ///   - source: The raw diagram source text. The importer is responsible
-    ///     for any format-specific preprocessing (XML entity decoding,
-    ///     frontmatter parsing, etc.).
+    ///   - source: The diagram source text. `DiagramLoader` converts line
+    ///     endings to `\n` first; a direct caller may not. The importer is
+    ///     responsible for any other format-specific preprocessing (XML
+    ///     entity decoding, frontmatter parsing, etc.).
     /// - Returns: A `DiagramImportResult` containing the parsed document and
     ///   any non-fatal diagnostics.
     /// - Throws: `DiagramError` or a format-specific error on fatal parse
-    ///   failures.
+    ///   failures. `DiagramLoader` passes it to the caller unchanged.
     func parse(_ source: String) throws -> DiagramImportResult
 }
 

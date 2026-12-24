@@ -77,6 +77,56 @@ The result is an optional `NSImage` on macOS or `UIImage` on iOS. To select a
 format explicitly, pass `sourceFormat:` to a render method, such as `.d2` or
 `.graphviz`.
 
+## Import a diagram and check for problems
+
+`parseImportResult` returns the parsed document, the format it was read as, and
+diagnostics for anything the import dropped or changed. It works on Linux and
+Apple platforms.
+
+```swift
+import DiagramKit
+
+let d2 = """
+A -> B
+B: {
+  near: top-center
+}
+"""
+
+let result = try await DiagramEngine.parseImportResult(source: d2)
+print(result.formatID == .d2)               // true: detected
+print(result.document.type == .flowchart)   // true
+
+for issue in result.diagnostics {
+    // One issue: .unsupported, .slotUnsupported, line 3
+    print(issue.severity, issue.category as Any, issue.location?.line as Any)
+}
+```
+
+If you already know the format, pass `sourceFormat:`. DiagramKit then uses only
+that importer and does not retry as another format:
+
+```swift
+do {
+    _ = try await DiagramEngine.parseImportResult(source: d2, sourceFormat: .graphviz)
+} catch DiagramError.malformedSource(let message) {
+    print("Not valid Graphviz:", message)   // this branch runs
+} catch DiagramError.unrecognizedFormat(let detail) {
+    print("No importer for this source:", detail)
+} catch {
+    print("Could not parse:", error)        // includes Mermaid syntax errors
+}
+```
+
+Keep the final `catch`. With automatic detection, any text that is not blank
+and matches no other format is parsed as Mermaid, whose syntax errors are
+usually not `DiagramError` values. Branch on a diagnostic's `severity` and `category`, not
+its message.
+
+To parse synchronously or with your own importers, use `DiagramLoader` with an
+`ImporterRegistry`. `DiagramLoader.parseDocument` and `DiagramEngine.parse`
+return the document alone and discard diagnostics.
+
 ## Display in SwiftUI
 
 Call `DiagramEngine.bootstrap()` once at startup (in your `App.init` or
