@@ -9,8 +9,7 @@ public struct D2Parser {
     public init() {}
 
     public func parse(_ source: String) throws -> (document: D2Document, diagnostics: [DiagramDiagnostic]) {
-        let (preprocessed, preDiagnostics) = preprocess(source)
-        let lines = preprocessed.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let (lines, preDiagnostics) = preprocess(source)
         var (document, diagnostics) = try parseLines(lines)
         diagnostics.insert(contentsOf: preDiagnostics, at: 0)
         return (document, diagnostics)
@@ -54,8 +53,10 @@ public struct D2Parser {
         return nil
     }
 
-    private func preprocess(_ source: String) -> (cleaned: String, diagnostics: [DiagramDiagnostic]) {
-        var result = ""
+    /// Strips comments. Returns one line per source line, blank where a
+    /// comment was removed, so later line numbers still match the source.
+    private func preprocess(_ source: String) -> (lines: [String], diagnostics: [DiagramDiagnostic]) {
+        var result: [String] = []
         var diagnostics: [DiagramDiagnostic] = []
         var inBlockComment = false
         var lineNo = 0
@@ -66,9 +67,11 @@ public struct D2Parser {
                 if trimmed.contains("\"\"\"") {
                     inBlockComment = false
                 }
+                result.append("")
                 continue
             }
             if trimmed.hasPrefix("\"\"\"") {
+                result.append("")
                 if trimmed.dropFirst(3).contains("\"\"\"") {
                     // Single-line block comment
                     continue
@@ -77,6 +80,7 @@ public struct D2Parser {
                 continue
             }
             if trimmed.hasPrefix("#") {
+                result.append("")
                 continue
             }
             // Strip inline `#` comments — quote-aware, so labels like
@@ -91,7 +95,6 @@ public struct D2Parser {
                     location: DiagramDiagnostic.SourceLocation(line: lineNo)
                 ))
             }
-            if !result.isEmpty { result.append("\n") }
             result.append(cleanLine)
         }
         return (result, diagnostics)
