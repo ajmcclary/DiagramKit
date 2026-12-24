@@ -4,8 +4,15 @@
 /// by format in `ImporterRegistry`. Matches the canonical lowercase IDs
 /// already used in `CorpusEntry` (`DiagramKitTestSupport`) and the
 /// `ProbeCollisionMatrixTests` collision matrix.
+///
+/// The constants cover the built-in formats. A custom importer can declare
+/// its own with `init(rawValue:)`; any string is accepted here, and an ID that
+/// no importer declares fails at parse time with
+/// `DiagramError.unrecognizedFormat`.
 public struct DiagramFormatID: Sendable, Hashable, RawRepresentable, CustomStringConvertible {
+    /// The identifier text. Compared exactly, including case.
     public let rawValue: String
+    /// Creates an identifier without checking that any importer declares it.
     public init(rawValue: String) { self.rawValue = rawValue }
 
     public var description: String { rawValue }

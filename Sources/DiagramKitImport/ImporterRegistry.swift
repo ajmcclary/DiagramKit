@@ -11,8 +11,14 @@ import DiagramKitModel
 /// BEFORE the broad Mermaid fallback importer. Mermaid's probe intentionally
 /// returns `true` for any source, so it MUST be last in the registry.
 public struct ImporterRegistry: Sendable {
+    /// The importers in probe order.
     public let importers: [any DiagramSourceImporter]
 
+    /// Creates a registry that probes `importers` in the given order.
+    ///
+    /// - Precondition: At most one importer has `isFallback == true`, and it
+    ///   is last. A registry with no fallback is valid; sources that none of
+    ///   its importers claim fail with `DiagramError.unrecognizedFormat`.
     public init(importers: [any DiagramSourceImporter]) {
         ImporterRegistry._validateFallbackContract(importers)
         self.importers = importers
@@ -53,12 +59,18 @@ public struct ImporterRegistry: Sendable {
     /// (e.g. a custom catch-all) and must be probed only after every existing
     /// importer has rejected the source. For narrower importers that need
     /// priority probing, use `prepending(_:)` instead.
+    ///
+    /// - Precondition: This registry has no fallback importer.
+    ///   `DiagramPipeline.defaultRegistry` already ends in one (Mermaid), so
+    ///   extend it with `prepending(_:)`.
     public func appending(_ importer: any DiagramSourceImporter) -> Self {
         ImporterRegistry(importers: importers + [importer])
     }
 
     /// The first importer whose `supports(source:)` returns `true`,
-    /// or `nil` when no importer claims the source.
+    /// or `nil` when no importer claims the source. Probes `source` as given;
+    /// `DiagramLoader` converts CRLF line endings to `\n` first, so do the
+    /// same to get the importer it would choose.
     public func importer(for source: String) -> (any DiagramSourceImporter)? {
         importers.first { $0.supports(source: source) }
     }

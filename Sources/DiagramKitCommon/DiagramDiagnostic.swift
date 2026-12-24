@@ -3,25 +3,41 @@ import Foundation
 /// A non-fatal issue discovered during import or export.
 /// Returned in `DiagramImportResult.diagnostics` and
 /// `DiagramExportResult.diagnostics`.
+///
+/// Branch on `severity` and `category`. `message` is written for people and
+/// its wording can change.
 public struct DiagramDiagnostic: Sendable, Hashable, CustomStringConvertible {
-    /// Severity level.
+    /// What happened to the content. None of these means the operation
+    /// failed; failures are thrown. The cases are not declared in order of severity.
     public enum Severity: Sendable, Hashable {
-        case warning     // recoverable; import proceeds
-        case info        // informational; nothing dropped
-        case unsupported // feature dropped; import proceeds without it
+        /// Content was changed or lost, and the output may not mean quite
+        /// what the input did.
+        case warning
+        /// Only the encoding changed; the meaning is intact.
+        case info
+        /// A feature with no equivalent was dropped; the rest was kept.
+        case unsupported
     }
 
+    /// How the issue affected the output.
     public let severity: Severity
     /// Typed category — populated by the static factories on this type.
     /// `nil` when constructed via the public raw `init(severity:message:)`.
     public let category: DiagnosticCategory?
+    /// Human-readable English description, for display or logging.
     public let message: String
-    /// Optional source location hint (line number, span, etc.)
+    /// Where the issue was found, or `nil` when the reporter did not track it.
     public let location: SourceLocation?
 
+    /// A best-effort position hint. Either value can be missing.
     public struct SourceLocation: Sendable, Hashable {
+        /// Line number, counted from 1. An importer may count after removing
+        /// comments or wrapper lines, so it can differ from the line in the
+        /// original source.
         public let line: Int?
+        /// Column number, or `nil` when only the line is known.
         public let column: Int?
+        /// Creates a hint from whichever values are known.
         public init(line: Int? = nil, column: Int? = nil) {
             self.line = line
             self.column = column
